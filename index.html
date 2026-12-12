@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#6366f1" />
+  <title>HisabPro — Smart Khata & Expense Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 1. Welcome Splash Screen -->
+  <div id="welcome-screen" class="screen-overlay" aria-hidden="false">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-card">
+      <div class="welcome-badge">✨ Colorful Digital Khata</div>
+      <div class="welcome-logo">💎</div>
+      <p class="welcome-subtop">Welcome to</p>
+      <h1 class="welcome-title">HisabPro</h1>
+      <p class="welcome-desc">
+        तपाईंको दैनिक आम्दानी, खर्च र हिसाबकिताब सजिलै, रंगीन र अफलाइन सुरक्षित राख्ने स्मार्ट डिजिटल खाता।
+      </p>
+
+      <div class="welcome-highlights">
+        <div class="highlight-chip">🛡️ Admin & Staff Role</div>
+        <div class="highlight-chip">🔑 Dokan Code Sync</div>
+        <div class="highlight-chip">⚡ Offline Ready</div>
+      </div>
+
+      <button type="button" id="welcome-next-btn" class="primary-action-btn">
+        <span>Next →</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Choose Pasal / Business Type Screen -->
+  <div id="pasal-screen" class="screen-overlay hide" aria-hidden="true">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-card pasal-card">
+      <div class="auth-top-row">
+        <button type="button" id="back-to-welcome-from-pasal-btn" class="mini-back-btn">← Back</button>
+        <span class="welcome-badge">पसल छान्नुहोस् (Nepal)</span>
+      </div>
+
+      <div class="auth-header">
+        <h2>आफ्नो पसल / व्यवसाय छान्नुहोस्</h2>
+        <p>नेपालमा सञ्चालनमा आउने पसलको प्रकार छान्नुहोस्, त्यसपछि Admin वा Staff खाता बनाउने पेज खुल्छ</p>
+      </div>
+
+      <div class="search-box pasal-search">
+        <span>🔍</span>
+        <input type="text" id="pasal-search-input" placeholder="पसलको नाम खोज्नुहोस् (जस्तै: किराना, मोटरसाइकल, फार्मेसी...)" />
+      </div>
+
+      <div id="pasal-list" class="pasal-grid" role="listbox" aria-label="Nepal Pasal Categories"></div>
+
+      <div class="selected-pasal-banner" id="selected-pasal-banner">
+        <span>छानिएको पसल:</span>
+        <strong id="selected-pasal-label">अझै छानिएको छैन</strong>
+      </div>
+
+      <button type="button" id="pasal-continue-btn" class="primary-action-btn" disabled>
+        <span>Continue to Create Account →</span>
+      </button>
+
+      <div class="auth-footer-switch">
+        <span>पहिले नै खाता छ?</span>
+        <button type="button" id="pasal-go-to-login-btn" class="link-action-btn">Login Page मा जानुहोस् →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Create Account Screen (Choose Admin or Staff -> Email OTP -> Account Details) -->
+  <div id="register-screen" class="screen-overlay hide" aria-hidden="true">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-top-row">
+        <button type="button" id="back-to-pasal-btn" class="mini-back-btn">← पसल छान्नुहोस्</button>
+        <span class="welcome-badge" id="reg-role-badge">🛡️ Admin Account</span>
+      </div>
+
+      <div class="auth-header">
+        <h2 id="reg-main-heading">Create Account</h2>
+        <p id="reg-pasal-subtitle">पहिले Admin वा Staff छान्नुहोस् र Email OTP भेरिफाइ गर्नुहोस्</p>
+      </div>
+
+      <!-- Role Selector: Admin vs Staff -->
+      <div class="role-switcher" role="tablist" aria-label="Account Role">
+        <button type="button" class="role-btn active" data-role="admin" id="role-btn-admin">
+          🛡️ Admin (मालिक)
+        </button>
+        <button type="button" class="role-btn" data-role="staff" id="role-btn-staff">
+          👷 Staff (कर्मचारी)
+        </button>
+      </div>
+
+      <!-- Step Indicator -->
+      <div class="step-pills">
+        <span class="step-pill active" id="step-pill-1">1. Email</span>
+        <span class="step-pill" id="step-pill-2">2. OTP</span>
+        <span class="step-pill" id="step-pill-3">3. Details</span>
+      </div>
+
+      <!-- Step 1 & Step 2: Email + OTP Verification (Both Admin & Staff) -->
+      <div id="otp-verification-box" class="auth-form">
+        <div class="input-group">
+          <label for="reg-email">इमेल ठेगाना (Email Address)</label>
+          <div class="inline-input-row">
+            <input type="email" id="reg-email" placeholder="example@gmail.com" required />
+            <button type="button" id="send-otp-btn" class="secondary-action-btn">OTP पठाउनुहोस्</button>
+          </div>
+          <small class="helper-hint" id="otp-status-msg">इमेल राखेर OTP पठाउनुहोस् (OTP कोड स्क्रिनमा देखाइन्छ)</small>
+        </div>
+
+        <div id="otp-input-section" class="otp-box hide">
+          <label for="reg-otp-code">६ अंकको OTP कोड राख्नुहोस् (Enter OTP)</label>
+          <div class="inline-input-row">
+            <input type="text" id="reg-otp-code" maxlength="6" inputmode="numeric" placeholder="123456" />
+            <button type="button" id="verify-otp-btn" class="secondary-action-btn verify-btn">Verify OTP ✓</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Unlocked ONLY after OTP is verified -->
+      <form id="register-form" class="auth-form locked-form" aria-disabled="true">
+        <div class="verified-email-badge" id="verified-email-banner">
+          🔒 Email र OTP Verify गरेपछि तलको फारम खुल्छ
+        </div>
+
+        <div class="input-group" id="pasal-type-group">
+          <label for="reg-pasal-type">छानिएको पसलको प्रकार</label>
+          <input type="text" id="reg-pasal-type" readonly />
+        </div>
+
+        <!-- Admin-only: Pasal Name -->
+        <div class="input-group" id="admin-pasal-name-group">
+          <label for="reg-pasal-name">पसल / दोकानको नाम (Dokan Name)</label>
+          <input type="text" id="reg-pasal-name" placeholder="जस्तै: महादेव रिकन्डिसन / भण्डारी किराना" disabled required />
+        </div>
+
+        <!-- Name (Owner Name for Admin, Staff Name for Staff) -->
+        <div class="input-group">
+          <label for="reg-owner-name" id="reg-name-label">सञ्चालक / मालिकको नाम (Owner Name)</label>
+          <input type="text" id="reg-owner-name" placeholder="जस्तै: GK Bhandari" disabled required />
+        </div>
+
+        <div class="input-group">
+          <label for="reg-password">पासवर्ड (Password)</label>
+          <input type="password" id="reg-password" placeholder="कम्तीमा ४ अक्षरको पासवर्ड" minlength="4" disabled required />
+        </div>
+
+        <button type="submit" id="create-account-submit-btn" class="primary-action-btn" disabled>
+          <span id="create-account-btn-text">Create Admin Account →</span>
+        </button>
+      </form>
+
+      <div class="auth-footer-switch">
+        <span>पहिले नै खाता छ?</span>
+        <button type="button" id="go-to-login-btn" class="link-action-btn">Login Page मा जानुहोस् →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Login Screen (Both Admin & Staff) -->
+  <div id="login-screen" class="screen-overlay hide" aria-hidden="true">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-top-row">
+        <button type="button" id="back-to-register-btn" class="mini-back-btn">← Create Account</button>
+        <span class="welcome-badge">लगइन (Admin / Staff Login)</span>
+      </div>
+
+      <div class="auth-header">
+        <h2>Account Login</h2>
+        <p>आफ्नो verified इमेल र पासवर्ड राखेर Admin वा Staff खाता खोल्नुहोस्</p>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <div class="input-group">
+          <label for="login-identifier">इमेल (Verified Email)</label>
+          <input type="email" id="login-identifier" placeholder="example@gmail.com" required />
+        </div>
+
+        <div class="input-group">
+          <label for="login-password">पासवर्ड (Password)</label>
+          <input type="password" id="login-password" placeholder="आफ्नो पासवर्ड राख्नुहोस्" required />
+        </div>
+
+        <button type="submit" class="primary-action-btn">
+          <span>Login →</span>
+        </button>
+      </form>
+
+      <div class="auth-footer-switch">
+        <span>नयाँ Admin वा Staff खाता बनाउने हो?</span>
+        <button type="button" id="go-to-register-btn" class="link-action-btn">← Create Account मा जानुहोस्</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Profile & Dokan Code Modal (Admin Profile & Staff Add Dokan Code) -->
+  <div id="profile-modal" class="screen-overlay hide" aria-hidden="true">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-top-row">
+        <button type="button" id="close-profile-btn" class="mini-back-btn">← ड्यासबोर्ड (Back)</button>
+        <span class="welcome-badge" id="profile-role-badge">👤 Profile</span>
+      </div>
+
+      <div class="auth-header">
+        <h2 id="profile-heading">Account Profile</h2>
+        <p id="profile-subtext">तपाईंको खाता तथा दोकान विवरण</p>
+      </div>
+
+      <div class="profile-info-list">
+        <div class="profile-row">
+          <span>नाम (Name)</span>
+          <strong id="prof-user-name">-</strong>
+        </div>
+        <div class="profile-row">
+          <span>इमेल (Email)</span>
+          <strong id="prof-user-email">-</strong>
+        </div>
+        <div class="profile-row">
+          <span>भूमिका (Role)</span>
+          <strong id="prof-user-role">-</strong>
+        </div>
+        <div class="profile-row">
+          <span>दोकानको नाम (Dokan Name)</span>
+          <strong id="prof-dokan-name">अझै जोडिएको छैन</strong>
+        </div>
+        <div class="profile-row">
+          <span>पसलको प्रकार (Category)</span>
+          <strong id="prof-dokan-category">-</strong>
+        </div>
+      </div>
+
+      <!-- Admin View: Auto-generated Dokan Code + Custom HTML Pattern Uploader -->
+      <div id="admin-code-panel" class="code-box hide">
+        <span class="code-box-title">🔑 दोकानको कोड (Dokan Code)</span>
+        <p class="code-box-desc">यो कोड आफ्नो Staff लाई दिनुहोस्। Staff ले यो कोड हालेपछि यही दोकानको Accounting Pattern खुल्छ।</p>
+        <div class="dokan-code-display">
+          <code id="prof-dokan-code">DK-000000</code>
+          <button type="button" id="copy-dokan-code-btn" class="secondary-action-btn">Copy 📋</button>
+        </div>
+
+        <hr style="border-color: rgba(255,255,255,0.12); margin: 6px 0;">
+
+        <span class="code-box-title">🧩 Accounting Pattern HTML File</span>
+        <p class="code-box-desc">
+          हाल सक्रिय फाइल: <strong id="prof-pattern-file">patterns/default.html</strong><br>
+          तपाईंले अलगै बनाउनुभएको <code>.html</code> फाइल यहाँ छान्नुहोस् (Admin र Staff दुवैमा यही खुल्छ):
+        </p>
+        <div class="inline-input-row">
+          <input type="file" id="admin-html-file-input" accept=".html,.htm" />
+          <button type="button" id="reset-pattern-html-btn" class="mini-back-btn">Reset</button>
+        </div>
+      </div>
+
+      <!-- Staff View: Add / Switch Dokan using Dokan Code -->
+      <div id="staff-dokan-panel" class="code-box hide">
+        <span class="code-box-title">🏪 दोकान जोड्नुहोस् (Add Dokan by Code)</span>
+        <p class="code-box-desc">Admin को Profile मा देखिने Dokan Code यहाँ हालेर दोकान जोड्नुहोस्, त्यसपछि मात्र डाटा राख्न मिल्छ।</p>
+        <form id="staff-link-dokan-form" class="inline-input-row">
+          <input type="text" id="staff-dokan-code-input" placeholder="जस्तै: DK-482910" required />
+          <button type="submit" class="secondary-action-btn verify-btn">दोकान जोड्नुहोस् ✓</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Main App -->
+  <div id="main-app" class="app-hidden">
+    <div class="bg-orbs">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <div class="app-shell">
+      <!-- Top Header -->
+      <header class="top-bar">
+        <div class="brand">
+          <div class="logo-badge">💎</div>
+          <div>
+            <h1 id="header-user-title">HisabPro</h1>
+            <p id="current-date-label">Smart Digital Khata</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="open-profile-btn" type="button" class="icon-btn profile-pill-btn" title="Profile & Dokan Code">👤</button>
+          <button id="export-btn" type="button" class="icon-btn" title="Export CSV">📥</button>
+          <button id="clear-btn" type="button" class="icon-btn danger-hover" title="Reset Dokan Data">🗑️</button>
+          <button id="logout-btn" type="button" class="icon-btn" title="Logout">🚪</button>
+        </div>
+      </header>
+
+      <!-- Staff No-Dokan Lock Banner (Visible only when Staff has not linked a Dokan Code yet) -->
+      <section id="staff-lock-card" class="glass-card staff-lock-card hide">
+        <div class="lock-icon-big">🔒</div>
+        <h3>पहिले दोकान जोड्नुहोस् (Add Dokan)</h3>
+        <p>
+          तपाईं Staff खातामा लगइन हुनुहुन्छ। दोकानको हिसाबकिताब राख्न Admin बाट <strong>Dokan Code</strong> लिएर तल राख्नुहोस्।
+        </p>
+        <form id="quick-staff-code-form" class="inline-input-row" style="width:100%;">
+          <input type="text" id="quick-staff-code-input" placeholder="Admin को Dokan Code (जस्तै: DK-123456)" required />
+          <button type="submit" class="secondary-action-btn verify-btn">Add Dokan ✓</button>
+        </form>
+      </section>
+
+      <!-- Active Dokan Workspace (Hidden for Staff until Dokan Code is linked) -->
+      <div id="dokan-workspace">
+        <!-- Main Balance Hero Card -->
+        <section class="hero-card">
+          <div class="hero-top">
+            <span class="badge-pill" id="pasal-badge-pill">🛡️ Admin • Net Balance</span>
+            <button type="button" id="hero-code-chip" class="code-chip-btn" title="View Profile & Dokan Code">🔑 Profile</button>
+          </div>
+          <h2 class="balance-amount" id="net-balance">Rs. 0</h2>
+          <div class="stats-grid">
+            <div class="stat-box income-box">
+              <div class="stat-icon">↙️</div>
+              <div>
+                <span class="stat-label">आम्दानी (Income)</span>
+                <strong class="stat-val" id="total-income">Rs. 0</strong>
+              </div>
+            </div>
+            <div class="stat-box expense-box">
+              <div class="stat-icon">↗️</div>
+              <div>
+                <span class="stat-label">खर्च (Expense)</span>
+                <strong class="stat-val" id="total-expense">Rs. 0</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Visual Category Breakdown Bar -->
+        <section class="glass-card analytics-card">
+          <div class="section-head">
+            <h3>Expense Breakdown</h3>
+            <span id="expense-ratio-text" class="muted-tag">0% Spent</span>
+          </div>
+          <div class="progress-track" id="category-bar">
+            <div class="progress-empty">No expenses recorded yet</div>
+          </div>
+          <div class="legend-grid" id="category-legend"></div>
+        </section>
+
+        <!-- Dynamic Dokan-Specific Accounting Pattern Container -->
+        <section class="glass-card form-card" id="dynamic-pattern-container">
+          <div class="empty-state">Accounting pattern लोड हुँदैछ...</div>
+        </section>
+
+        <!-- Filter & Search -->
+        <section class="transactions-section">
+          <div class="section-head">
+            <h3>कारोबार विवरण (History)</h3>
+            <div class="filter-pills">
+              <button type="button" class="pill active" data-filter="all">All</button>
+              <button type="button" class="pill" data-filter="income">Income</button>
+              <button type="button" class="pill" data-filter="expense">Expense</button>
+            </div>
+          </div>
+
+          <div class="search-box">
+            <span>🔍</span>
+            <input type="text" id="search-input" placeholder="Search transactions..." />
+          </div>
+
+          <ul class="tx-list" id="tx-list"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Saved!</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="cloud-service.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
