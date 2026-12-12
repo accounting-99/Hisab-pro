@@ -1,0 +1,45 @@
+<div class="pattern-box pharmacy-pattern">
+  <div class="pattern-header-tag">💊 Pharmacy & Medical Accounting Pattern</div>
+
+  <div class="type-switcher">
+    <button type="button" class="type-btn active-expense" data-type="expense" id="btn-type-expense">
+      🏥 औषधि स्टक खरिद / खर्च
+    </button>
+    <button type="button" class="type-btn" data-type="income" id="btn-type-income">
+      💊 औषधि बिक्री (Counter Sales)
+    </button>
+  </div>
+
+  <form id="tx-form" data-pattern="pharmacy">
+    <div class="input-row">
+      <div class="input-group flex-2">
+        <label for="phar-medicine">औषधि / बिल विवरण</label>
+        <input type="text" id="phar-medicine" placeholder="जस्तै: Counter Sales / Supplier Bill #45" required />
+      </div>
+      <div class="input-group flex-1">
+        <label for="tx-amount">रकम (Rs.)</label>
+        <input type="number" id="tx-amount" placeholder="850" min="1" step="any" required />
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label for="tx-category">Category</label>
+        <select id="tx-category">
+          <option value="Medicine Sales">💊 औषधि बिक्री</option>
+          <option value="Distributor Purchase">🚚 डिस्ट्रिब्युटर खरिद</option>
+          <option value="Lab / Clinic Fee">🩺 क्लिनिक / जाँच शुल्क</option>
+          <option value="Bills & Rent">⚡ भाडा तथा अन्य खर्च</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label for="tx-date">मिति (Date)</label>
+        <input type="date" id="tx-date" required />
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submit-tx-btn">
+      <span>+ फार्मेसी हिसाब जोड्नुहोस्</span>
+    </button>
+  </form>
+</div>
