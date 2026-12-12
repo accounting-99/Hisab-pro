@@ -1,0 +1,57 @@
+<div class="pattern-box recondition-pattern">
+  <div class="pattern-header-tag">🏍️ Recondition House Accounting Pattern</div>
+
+  <div class="type-switcher">
+    <button type="button" class="type-btn active-expense" data-type="expense" id="btn-type-expense">
+      💸 सवारी खरिद / मर्मत खर्च
+    </button>
+    <button type="button" class="type-btn" data-type="income" id="btn-type-income">
+      💰 सवारी बिक्री / कमिसन आम्दानी
+    </button>
+  </div>
+
+  <form id="tx-form" data-pattern="recondition">
+    <div class="input-row">
+      <div class="input-group flex-2">
+        <label for="rec-bike-model">बाइक / स्कुटर मोडेल (Model)</label>
+        <input type="text" id="rec-bike-model" placeholder="जस्तै: Pulsar NS 200 / Dio" required />
+      </div>
+      <div class="input-group flex-1">
+        <label for="rec-plate-no">नम्बर प्लेट / Lot No.</label>
+        <input type="text" id="rec-plate-no" placeholder="Ba 98 Pa 1234" required />
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label for="tx-category">कारोबार प्रकार (Type)</label>
+        <select id="tx-category">
+          <option value="Vehicle Purchase">🏍️ सवारी खरिद (Buy Stock)</option>
+          <option value="Repair & Parts">🔧 मर्मत / पार्ट्स खर्च</option>
+          <option value="Bluebook & Tax">📄 ब्लुबुक / नामसारी खर्च</option>
+          <option value="Vehicle Sale">💵 सवारी बिक्री (Resale Income)</option>
+          <option value="Commission">🤝 कमिसन (Commission)</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label for="tx-amount">रकम (Rs.)</label>
+        <input type="number" id="tx-amount" placeholder="145000" min="1" step="any" required />
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label for="rec-party">ग्राहक / बिक्रेताको नाम</label>
+        <input type="text" id="rec-party" placeholder="सम्पर्क नाम / फोन" />
+      </div>
+      <div class="input-group">
+        <label for="tx-date">मिति (Date)</label>
+        <input type="date" id="tx-date" required />
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submit-tx-btn">
+      <span>+ रिकन्डिसन हिसाब जोड्नुहोस्</span>
+    </button>
+  </form>
+</div>

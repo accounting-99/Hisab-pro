@@ -1,0 +1,60 @@
+<div class="pattern-box kirana-pattern">
+  <div class="pattern-header-tag">🛒 Kirana Pasal Daily Khata & Udharo Pattern</div>
+
+  <div class="type-switcher">
+    <button type="button" class="type-btn active-expense" data-type="expense" id="btn-type-expense">
+      📦 सामान खरिद / पसल खर्च
+    </button>
+    <button type="button" class="type-btn" data-type="income" id="btn-type-income">
+      💰 नगद बिक्री / उधारो असुली
+    </button>
+  </div>
+
+  <form id="tx-form" data-pattern="kirana">
+    <div class="input-row">
+      <div class="input-group flex-2">
+        <label for="kir-item">सामान / विवरण (Item / Bill Note)</label>
+        <input type="text" id="kir-item" placeholder="जस्तै: चामल बोरा, तेल, दैनिक बिक्री..." required />
+      </div>
+      <div class="input-group flex-1">
+        <label for="tx-amount">रकम (Rs.)</label>
+        <input type="number" id="tx-amount" placeholder="1200" min="1" step="any" required />
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label for="kir-payment-mode">भुक्तानी तरिका (Payment)</label>
+        <select id="kir-payment-mode">
+          <option value="Cash">💵 नगद (Cash)</option>
+          <option value="QR / eSewa / Khalti">📱 QR / Mobile Banking</option>
+          <option value="Udharo (Credit)">📒 उधारो (Udharo Khata)</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label for="kir-customer">ग्राहक / साहुजीको नाम</label>
+        <input type="text" id="kir-customer" placeholder="उधारो भए नाम अनिवार्य" />
+      </div>
+    </div>
+
+    <div class="input-row">
+      <div class="input-group">
+        <label for="tx-category">खाता शीर्षक (Category)</label>
+        <select id="tx-category">
+          <option value="Daily Counter Sales">🛒 दैनिक बिक्री (Sales)</option>
+          <option value="Wholesale Stock">📦 होलसेल सामान खरिद</option>
+          <option value="Udharo Recovery">📒 उधारो फिर्ता / असुली</option>
+          <option value="Shop Rent & Bills">⚡ भाडा / बिजुली / खाजा</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label for="tx-date">मिति (Date)</label>
+        <input type="date" id="tx-date" required />
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submit-tx-btn">
+      <span>+ किराना खातामा जोड्नुहोस्</span>
+    </button>
+  </form>
+</div>
