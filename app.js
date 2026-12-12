@@ -66,7 +66,7 @@ const CATEGORY_ICONS = {
 
 let users = JSON.parse(localStorage.getItem(USERS_KEY)) || [];
 let dokans = JSON.parse(localStorage.getItem(DOKANS_KEY)) || [];
-let activeUser = JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
+let activeUser = null;
 let selectedPasal = localStorage.getItem(PASAL_KEY) || '';
 
 let selectedRegisterRole = 'admin';
@@ -177,17 +177,39 @@ function getActiveDokan() {
   return dokans.find(d => d.code === activeUser.dokanCode) || null;
 }
 
-function getDokanTransactions(dokanCode) {
-  if (!dokanCode) return [];
-  const key = DOKAN_TX_PREFIX + dokanCode;
-  const saved = localStorage.getItem(key);
-  if (saved) return JSON.parse(saved);
-  return [];
+const txCache = {};
+const sb = window.HP_SB;
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fail = e => { console.error(e); showToast('⚠️ ' + (e.message || 'इन्टरनेट/Cloud error')); };
+const must = r => { if (r.error) throw r.error; return r.data; };
+function getDokanTransactions(code) { return txCache[code] || []; }
+async function pullTx() {
+  const d = getActiveDokan(); if (!d) return;
+  const rows = must(await sb.from('recs').select('data').eq('shop_id', d.id).eq('kind', 'tx').limit(5000));
+  txCache[d.code] = rows.map(r => r.data).sort((a, b) => b.id - a.id);
+  render();
 }
-
-function saveDokanTransactions(dokanCode, list) {
-  if (!dokanCode) return;
-  localStorage.setItem(DOKAN_TX_PREFIX + dokanCode, JSON.stringify(list));
+async function saveDokanTransactions(code, list) {
+  const d = getActiveDokan(); if (!d) return;
+  const old = getDokanTransactions(code); txCache[code] = list;
+  try {
+    const had = new Set(old.map(t => t.id)), keep = new Set(list.map(t => t.id));
+    const add = list.filter(t => !had.has(t.id)).map(t => ({ shop_id: d.id, kind: 'tx', id: String(t.id), data: t }));
+    const gone = old.filter(t => !keep.has(t.id)).map(t => String(t.id));
+    if (add.length) must(await sb.from('recs').insert(add));
+    if (gone.length) must(await sb.from('recs').delete().eq('shop_id', d.id).eq('kind', 'tx').in('id', gone));
+  } catch (e) { fail(e); }
+  pullTx().catch(fail);
+}
+async function loadSession() {
+  const { data } = await sb.auth.getSession(); const u = data.session?.user;
+  if (!u || !u.user_metadata.role) return false;
+  const m = must(await sb.from('shop_members').select('role,status,shops(id,dokan_code,name,category)').eq('user_id', u.id).limit(1))[0];
+  const s = m && m.status === 'approved' ? m.shops : null;
+  dokans = s ? [{ id: s.id, code: s.dokan_code, dokanName: s.name, pasalCategory: s.category }] : [];
+  activeUser = { id: u.id, email: u.email, name: u.user_metadata.name, role: m ? m.role : u.user_metadata.role, dokanCode: s ? s.dokan_code : '' };
+  if (s) await pullTx();
+  return true;
 }
 
 function getPatternFileForDokan(dokan) {
@@ -493,39 +515,28 @@ regEmailInput.addEventListener('input', () => {
   if (verifiedEmail && currentVal !== verifiedEmail) resetOtpVerificationState();
 });
 
-sendOtpBtn.addEventListener('click', () => {
-  const emailVal = regEmailInput.value.trim().toLowerCase();
-  if (!emailVal || !emailVal.includes('@') || !emailVal.includes('.')) {
-    return showToast('⚠️ कृपया सही इमेल ठेगाना (Email) राख्नुहोस्!');
-  }
-  generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-  otpInputSection.classList.remove('hide');
-  otpStatusMsg.textContent = `📩 ${emailVal} मा OTP पठाइयो — OTP कोड: ${generatedOtp}`;
-  stepPill1.className = 'step-pill done';
-  stepPill2.className = 'step-pill active';
-  regOtpCodeInput.focus();
-  showToast(`📩 OTP पठाइयो: ${generatedOtp}`);
+sendOtpBtn.addEventListener('click', async () => {
+  const email = regEmailInput.value.trim().toLowerCase();
+  if (!email.includes('@')) return showToast('⚠️ सही इमेल राख्नुहोस्!');
+  sendOtpBtn.disabled = true;
+  try {
+    must(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }));
+    otpInputSection.classList.remove('hide');
+    otpStatusMsg.textContent = `📩 ${email} मा OTP पठाइयो। Inbox/Spam हेर्नुहोस्।`;
+  } catch (e) { fail(e); }
+  sendOtpBtn.disabled = false;
 });
-
-verifyOtpBtn.addEventListener('click', () => {
-  const emailVal = regEmailInput.value.trim().toLowerCase();
-  const enteredOtp = regOtpCodeInput.value.trim();
-
-  if (!generatedOtp) return showToast('⚠️ पहिले "OTP पठाउनुहोस्" थिच्नुहोस्!');
-  if (enteredOtp !== generatedOtp) return showToast('❌ OTP मिलेन! सही ६ अंकको OTP राख्नुहोस्।');
-
-  verifiedEmail = emailVal;
-  stepPill1.className = 'step-pill done';
-  stepPill2.className = 'step-pill done';
-  stepPill3.className = 'step-pill active';
-
-  verifiedEmailBanner.className = 'verified-email-badge verified';
-  verifiedEmailBanner.textContent = `✅ Verified Email: ${verifiedEmail} — अब विवरण भरेर खाता बनाउनुहोस्`;
-
-  lockDetailsForm(false);
-  if (selectedRegisterRole === 'admin') regPasalNameInput.focus();
-  else regOwnerNameInput.focus();
-  showToast('✅ Email & OTP Verify भयो!');
+verifyOtpBtn.addEventListener('click', async () => {
+  const email = regEmailInput.value.trim().toLowerCase();
+  try {
+    must(await sb.auth.verifyOtp({ email, token: regOtpCodeInput.value.trim(), type: 'email' }));
+    verifiedEmail = email;
+    stepPill1.className = stepPill2.className = 'step-pill done';
+    stepPill3.className = 'step-pill active';
+    verifiedEmailBanner.className = 'verified-email-badge verified';
+    verifiedEmailBanner.textContent = `✅ Verified Email: ${email}`;
+    lockDetailsForm(false);
+  } catch (e) { fail(e); }
 });
 
 function renderProfileModal() {
@@ -548,6 +559,7 @@ function renderProfileModal() {
   }
 
   if (isAdmin) {
+    renderStaffList().catch(fail);
     adminCodePanel.classList.remove('hide');
     staffDokanPanel.classList.add('hide');
     profDokanCode.textContent = activeUser.dokanCode || '-';
@@ -570,26 +582,22 @@ copyDokanCodeBtn.addEventListener('click', () => {
   showToast(`📋 Dokan Code कपी भयो: ${codeText}`);
 });
 
-function linkStaffToDokanCode(rawCode) {
-  if (!activeUser || activeUser.role !== 'staff') return;
-  const normalizedCode = rawCode.trim().toUpperCase();
-  const matchedDokan = dokans.find(d => d.code.toUpperCase() === normalizedCode);
-
-  if (!matchedDokan) {
-    return showToast('❌ यो Dokan Code मिलेन! Admin को Profile मा भएको सही कोड हाल्नुहोस्।');
-  }
-
-  activeUser.dokanCode = matchedDokan.code;
-  const idx = users.findIndex(u => u.email === activeUser.email);
-  if (idx >= 0) {
-    users[idx] = activeUser;
-    saveUsers();
-  }
-  saveSession(activeUser);
-
-  showToast(`✅ "${matchedDokan.dokanName}" दोकान सफलतापूर्वक जोडियो!`);
-  renderProfileModal();
-  refreshDashboardState();
+async function linkStaffToDokanCode(raw) {
+  try {
+    must(await sb.rpc('join_shop', { input_code: raw, staff_name: activeUser.name }));
+    showToast('✅ Request पठाइयो। Admin ले Approve गरेपछि दोकान खुल्छ।');
+  } catch (e) { fail(e); }
+}
+async function renderStaffList() {
+  const d = getActiveDokan(), panel = document.getElementById('staff-list') || adminCodePanel.appendChild(Object.assign(document.createElement('div'), { id: 'staff-list' }));
+  if (!d) return;
+  const rows = must(await sb.from('shop_members').select('user_id,display_name,status').eq('shop_id', d.id).eq('role', 'staff'));
+  panel.innerHTML = '<h4>Staff</h4>' + (rows.map(r => `<p>${esc(r.display_name)} (${esc(r.status)}) ${r.status === 'pending' ? `<button type="button" data-ok="${esc(r.user_id)}">Approve</button>` : ''} <button type="button" data-del="${esc(r.user_id)}">हटाउनुहोस्</button></p>`).join('') || '<p>कोही छैन</p>');
+  panel.onclick = async e => {
+    const { ok, del } = e.target.dataset; if (!ok && !del) return;
+    const q = ok ? sb.from('shop_members').update({ status: 'approved' }) : sb.from('shop_members').delete();
+    try { must(await q.eq('shop_id', d.id).eq('user_id', ok || del)); await renderStaffList(); } catch (x) { fail(x); }
+  };
 }
 
 staffLinkDokanForm.addEventListener('submit', (e) => {
@@ -709,104 +717,34 @@ backToRegisterBtn.addEventListener('click', () => openScreen('register'));
 goToRegisterBtn.addEventListener('click', () => openScreen('register'));
 
 logoutBtn.addEventListener('click', () => {
-  saveSession(null);
+  sb.auth.signOut(); activeUser = null; dokans = []; Object.keys(txCache).forEach(k => delete txCache[k]);
+  const f = document.getElementById('pattern-frame'); if (f) f.src = 'about:blank';
   showToast('लगआउट भयो (Logged out)');
   openScreen('login');
 });
 
-registerForm.addEventListener('submit', (e) => {
+registerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-
-  const currentEmail = regEmailInput.value.trim().toLowerCase();
-  if (!verifiedEmail || verifiedEmail !== currentEmail) {
-    return showToast('⚠️ पहिले इमेलमा OTP पठाएर Verify गर्नुहोस्!');
-  }
-
-  if (users.some(u => u.email === verifiedEmail)) {
-    return showToast('⚠️ यो इमेलबाट पहिले नै खाता बनिसकेको छ! कृपया Login गर्नुहोस्।');
-  }
-
-  const personName = regOwnerNameInput.value.trim();
-  const password = regPasswordInput.value;
-
-  if (!personName || !password) return showToast('⚠️ नाम र पासवर्ड भर्नुहोस्!');
-
-  if (selectedRegisterRole === 'admin') {
-    const pasalCategory = regPasalTypeInput.value.trim() || selectedPasal || '✨ अन्य पसल / व्यवसाय';
-    const dokanName = regPasalNameInput.value.trim();
-    if (!dokanName) return showToast('⚠️ पसल / दोकानको नाम लेख्नुहोस्!');
-
-    const dokanCode = generateUniqueDokanCode();
-    const newDokan = {
-      code: dokanCode,
-      dokanName,
-      pasalCategory,
-      ownerName: personName,
-      ownerEmail: verifiedEmail,
-      createdAt: new Date().toISOString()
-    };
-    dokans.push(newDokan);
-    saveDokans();
-
-    saveDokanTransactions(dokanCode, [
-      { id: Date.now(), title: 'सुरुवाती मौज्दात (Opening Entry)', amount: 0, type: 'income', category: 'Sales / Salary', date: new Date().toISOString().slice(0, 10), addedBy: `${personName} (Admin)` }
-    ]);
-
-    const adminUser = {
-      role: 'admin',
-      email: verifiedEmail,
-      name: personName,
-      password,
-      dokanCode
-    };
-    users.push(adminUser);
-    saveUsers();
-    saveSession(adminUser);
-
-    regEmailInput.value = '';
-    registerForm.reset();
-    resetOtpVerificationState();
-
-    showToast(`🛡️ Admin Account बन्यो! दोकान कोड: ${dokanCode}`);
-    openScreen('app');
-  } else {
-    const staffUser = {
-      role: 'staff',
-      email: verifiedEmail,
-      name: personName,
-      password,
-      dokanCode: ''
-    };
-    users.push(staffUser);
-    saveUsers();
-    saveSession(staffUser);
-
-    regEmailInput.value = '';
-    registerForm.reset();
-    resetOtpVerificationState();
-
-    showToast('👷 Staff Account बन्यो! अब दोकान जोड्न Admin को Dokan Code हाल्नुहोस्।');
-    openScreen('app');
-  }
+  if (!verifiedEmail || verifiedEmail !== regEmailInput.value.trim().toLowerCase()) return showToast('⚠️ पहिले OTP Verify गर्नुहोस्!');
+  const name = regOwnerNameInput.value.trim(), password = regPasswordInput.value, role = selectedRegisterRole;
+  const shop = regPasalNameInput.value.trim();
+  if (!name || password.length < 8) return showToast('⚠️ नाम र कम्तीमा ८ अक्षरको password राख्नुहोस्!');
+  if (role === 'admin' && !shop) return showToast('⚠️ पसलको नाम लेख्नुहोस्!');
+  try {
+    const u = must(await sb.auth.getUser()).user;
+    if (u.user_metadata.role) return showToast('⚠️ यो इमेलको खाता पहिले नै छ, Login गर्नुहोस्।');
+    if (role === 'admin') must(await sb.rpc('create_shop', { shop_name: shop, shop_category: regPasalTypeInput.value.trim() || selectedPasal || 'Other', owner_name: name }));
+    must(await sb.auth.updateUser({ password, data: { name, role } }));
+    await loadSession(); registerForm.reset(); resetOtpVerificationState(); openScreen('app');
+  } catch (x) { fail(x); }
 });
-
-loginForm.addEventListener('submit', (e) => {
+loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = document.getElementById('login-identifier').value.trim().toLowerCase();
-  const password = document.getElementById('login-password').value;
-
-  if (!email || !password) return;
-
-  const matchedUser = users.find(u => u.email === email && u.password === password);
-  if (matchedUser) {
-    saveSession(matchedUser);
-    loginForm.reset();
-    const roleLabel = matchedUser.role === 'admin' ? 'Admin' : 'Staff';
-    showToast(`✅ ${roleLabel} Login सफल! स्वागत छ, ${matchedUser.name}`);
-    openScreen('app');
-  } else {
-    showToast('⚠️ इमेल वा पासवर्ड मिलेन! नयाँ हुनुहुन्छ भने OTP Verify गरेर खाता बनाउनुहोस्।');
-  }
+  try {
+    must(await sb.auth.signInWithPassword({ email: document.getElementById('login-identifier').value.trim().toLowerCase(), password: document.getElementById('login-password').value }));
+    if (!await loadSession()) return showToast('⚠️ Registration अधुरो छ, OTP बाट फेरि गर्नुहोस्।');
+    loginForm.reset(); openScreen('app');
+  } catch (x) { fail(x); }
 });
 
 document.getElementById('current-date-label').textContent = new Date().toLocaleDateString('en-US', {
@@ -895,7 +833,7 @@ function renderAnalytics(transactions, income, expense) {
 
       const leg = document.createElement('div');
       leg.className = 'legend-item';
-      leg.innerHTML = `<span class="legend-dot" style="background:${color}"></span><span>${cat} (${pct}%)</span>`;
+      leg.innerHTML = `<span class="legend-dot" style="background:${color}"></span><span>${esc(cat)} (${pct}%)</span>`;
       categoryLegend.appendChild(leg);
     });
 }
@@ -930,15 +868,15 @@ function render() {
   txListEl.innerHTML = filtered.map(t => `
     <li class="tx-item">
       <div class="tx-left">
-        <div class="tx-badge ${t.type}">${CATEGORY_ICONS[t.category] || '✨'}</div>
+        <div class="tx-badge ${esc(t.type)}">${CATEGORY_ICONS[t.category] || '✨'}</div>
         <div>
-          <div class="tx-title">${t.title}</div>
-          <div class="tx-meta">${t.category} • ${t.date}${t.addedBy ? ' • ' + t.addedBy : ''}</div>
+          <div class="tx-title">${esc(t.title)}</div>
+          <div class="tx-meta">${esc(t.category)} • ${esc(t.date)}${t.addedBy ? ' • ' + esc(t.addedBy) : ''}</div>
         </div>
       </div>
       <div class="tx-right">
-        <span class="tx-amount ${t.type}">${t.type === 'income' ? '+' : '-'}${formatNPR(t.amount)}</span>
-        <button type="button" class="del-btn" onclick="deleteTx(${t.id})" title="Delete">✕</button>
+        <span class="tx-amount ${esc(t.type)}">${t.type === 'income' ? '+' : '-'}${formatNPR(t.amount)}</span>
+        <button type="button" class="del-btn" onclick="deleteTx(${Number(t.id)})" title="Delete">✕</button>
       </div>
     </li>
   `).join('');
@@ -951,3 +889,10 @@ if (selectedPasal) {
 resetOtpVerificationState();
 renderPasalList();
 openScreen('welcome');
+['dokans', 'users', 'session'].forEach(k => Object.keys(localStorage).filter(x => x.toLowerCase().includes('hisab') && x.toLowerCase().includes(k)).forEach(x => localStorage.removeItem(x)));
+if (sb) loadSession().then(ok => ok && openScreen('app')).catch(fail);
+else showToast('⚠️ supabase-config.js भर्नुहोस्');
+setInterval(async () => {
+  if (!activeUser || document.hidden) return;
+  try { if (getActiveDokan()) await pullTx(); else if (activeUser.role === 'staff') { await loadSession(); if (getActiveDokan()) refreshDashboardState(); } } catch (e) { console.error(e); }
+}, 8000);
